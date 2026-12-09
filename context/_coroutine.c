@@ -82,6 +82,20 @@ static void *coroutine_wrapper(void *action_, void *arg_)
     /* New coroutine gets a brand new Python interpreter stack frame. */
 #if PY_VERSION_HEX >= 0x30B0000
     PyThreadState *new_threadstate = PyThreadState_New(thread_state->interp);
+    #if PY_VERSION_HEX >= 0x030E01F0
+    /* From 3.14 the interpreter checks the C stack pointer against the
+     * thread's stack bounds.  Coroutines on their own stack must say where it
+     * is, otherwise every container deallocated on it is deferred and leaked.
+     * Setting the bounds before the thread state is first attached also saves
+     * the interpreter looking them up itself, which is slow. */
+    void *stack_start;
+    size_t stack_size;
+    if (get_stack_bounds(get_current_cocore(), &stack_start, &stack_size)  &&
+        PyUnstable_ThreadState_SetStackProtection(
+            new_threadstate, stack_start, stack_size) < 0)
+        /* Stack too small to protect: carry on without. */
+        PyErr_Clear();
+    #endif
     thread_state = PyThreadState_Swap(new_threadstate);
 #else
     thread_state->frame = NULL;
