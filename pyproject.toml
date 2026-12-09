@@ -40,7 +40,7 @@ dev = [
     "pytest",
     "sphinx-autobuild",
     "sphinx-copybutton",
-    "sphinx-design",
+    "sphinx-design>=0.8",
     "tox-direct",
     "types-mock",
     "psutil",
