@@ -162,6 +162,17 @@ static PyObject *coroutine_switch(PyObject *Self, PyObject *args)
     {
         PyThreadState *thread_state = PyThreadState_GET();
 
+#if PY_VERSION_HEX >= 0x030E0000
+        /* The frame chain of a suspended coroutine includes entry frames that
+         * live on its C stack, which may be swapped out and overwritten by
+         * another coroutine sharing the stack.  Hide the chain while we're
+         * switched out so nothing walks it (e.g. the 3.14 incremental GC
+         * visits every thread state's frames, and crashes on stale ones). */
+        struct _PyInterpreterFrame *current_frame =
+            thread_state->current_frame;
+        thread_state->current_frame = NULL;
+#endif
+
 #if PY_VERSION_HEX < 0x30B0000
         /* Need to switch the Python interpreter's record of recursion depth and
          * top frame around as we switch frames, otherwise the interpreter gets
@@ -192,6 +203,9 @@ static PyObject *coroutine_switch(PyObject *Self, PyObject *args)
 
 #if PY_VERSION_HEX >= 0x30B0000
         PyThreadState_Swap(thread_state);
+    #if PY_VERSION_HEX >= 0x030E0000
+        thread_state->current_frame = current_frame;
+    #endif
 #else
         /* Restore previously saved state.  I wonder if PyThreadState_GET()
          * really needs to be called again here... */

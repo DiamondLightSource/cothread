@@ -17,6 +17,8 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
 ]
 description = "Build tools using cooperative threading"
@@ -26,7 +28,9 @@ dependencies = [
 dynamic = ["version"]
 license.file = "LICENSE"
 readme = "README.rst"
-requires-python = ">=3.7"
+# Python 3.14.0 is not supported: its C stack overflow check aborts when the
+# scheduler coroutine runs on its own stack, and it has no API to work around this.
+requires-python = ">=3.7,!=3.14.0"
 
 [project.optional-dependencies]
 dev = [
