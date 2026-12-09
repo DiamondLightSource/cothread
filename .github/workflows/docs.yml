@@ -27,7 +27,11 @@ jobs:
       - name: Install python packages
         uses: ./.github/actions/install_requirements
         with:
-          requirements_file: requirements-dev-3.x.txt
+          # Pinned: "3.x" resolves to 3.15, which cothread can't compile against yet.
+          # See https://github.com/python/cpython/issues/160719.
+          # That should eventually end up in a 3.15 release.
+          python_version: "3.14"
+          requirements_file: requirements-dev-3.14.txt
           install_options: -e .[dev]
 
       - name: Build docs
