@@ -40,7 +40,9 @@ dev = [
     "pytest",
     "sphinx-autobuild",
     "sphinx-copybutton",
-    "sphinx-design>=0.8",
+    # 0.8 is needed for the card :footer: option, and requires Python 3.11+
+    "sphinx-design>=0.8; python_version >= '3.11'",
+    "sphinx-design; python_version < '3.11'",
     "tox-direct",
     "types-mock",
     "psutil",
