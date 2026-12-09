@@ -29,6 +29,11 @@
 
 /* Coroutine implementation. */
 
+/* Needed for pthread_getattr_np(). */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,6 +48,9 @@
 #include <windows.h>
 #else
 #include <sys/mman.h>
+#endif
+#if defined(__GLIBC__)
+#include <pthread.h>
 #endif
 
 /* We include valgrind annotations so that valgrind can follow along without
@@ -84,6 +92,10 @@ struct stack {
     struct cocore *current;     // Coroutine currently on the stack
     unsigned int ref_count;     // Number of sharing coroutines
     unsigned int valgrind_stack_id;
+    /* For the base stack only, the bounds of the thread's own stack, if known
+     * (otherwise thread_stack_size is zero). */
+    void *thread_stack_start;
+    size_t thread_stack_size;
 };
 
 /* This represents the state of a single coroutine. */
@@ -288,6 +300,25 @@ static struct stack *create_base_stack(struct cocore *coroutine)
      * above this point is properly managed and shared, and memory below this
      * point is exclusive to the master coroutine. */
     stack->stack_base = (void *) ((intptr_t) &stack & -STACK_ALIGNMENT);
+
+#if defined(__GLIBC__)
+    /* Look up the thread's stack bounds once here: for the main thread glibc
+     * parses /proc/self/maps to find them, which is slow. */
+    pthread_attr_t attr;
+    if (pthread_getattr_np(pthread_self(), &attr) == 0)
+    {
+        void *stack_addr;
+        size_t stack_size, guard_size;
+        if (pthread_attr_getstack(&attr, &stack_addr, &stack_size) == 0  &&
+            pthread_attr_getguardsize(&attr, &guard_size) == 0  &&
+            stack_size > guard_size)
+        {
+            stack->thread_stack_start = stack_addr + guard_size;
+            stack->thread_stack_size = stack_size - guard_size;
+        }
+        pthread_attr_destroy(&attr);
+    }
+#endif
     return stack;
 }
 
@@ -539,4 +570,21 @@ void stack_use(struct cocore *coroutine,
     else
         *max_use = -1;      // Error return, cannot compute this value
     *stack_size = stack->stack_size;
+}
+
+
+bool get_stack_bounds(
+    struct cocore *coroutine, void **stack_start, size_t *stack_size)
+{
+    struct stack *stack = coroutine->stack;
+    /* The base stack is the only one created without a size. */
+    if (stack->stack_size == 0)
+    {
+        *stack_start = stack->thread_stack_start;
+        *stack_size = stack->thread_stack_size;
+        return stack->thread_stack_size > 0;
+    }
+    *stack_start = STACK_BASE(stack->stack_base, -(ssize_t) stack->stack_size);
+    *stack_size = stack->stack_size;
+    return true;
 }

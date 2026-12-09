@@ -8,6 +8,7 @@ side-bar.
     :gutter: 4
 
     .. grid-item-card:: :material-regular:`directions_run;3em`
+        :footer: Tutorials for getting up and running as a developer.
 
         .. toctree::
             :caption: Tutorials
@@ -15,11 +16,8 @@ side-bar.
 
             tutorials/dev-install
 
-        +++
-
-        Tutorials for getting up and running as a developer.
-
     .. grid-item-card:: :material-regular:`task;3em`
+        :footer: Practical step-by-step guides for day-to-day dev tasks.
 
         .. toctree::
             :caption: How-to Guides
@@ -34,11 +32,8 @@ side-bar.
             how-to/pin-requirements
             how-to/test-container
 
-        +++
-
-        Practical step-by-step guides for day-to-day dev tasks.
-
     .. grid-item-card:: :material-regular:`apartment;3em`
+        :footer: Explanations of how and why the architecture is why it is.
 
         .. toctree::
             :caption: Explanations
@@ -47,17 +42,9 @@ side-bar.
             explanations/decisions
             explanations/notes
 
-        +++
-
-        Explanations of how and why the architecture is why it is.
-
     .. grid-item-card:: :material-regular:`description;3em`
+        :footer: Technical reference material on standards in use.
 
         .. toctree::
             :caption: Reference
             :maxdepth: 1
-
-
-        +++
-
-        Technical reference material on standards in use.

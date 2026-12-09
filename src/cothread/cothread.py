@@ -285,8 +285,10 @@ _WAKEUP_TIMEOUT = 1    # Wakeup on timeout
 class _Scheduler(object):
     '''Coroutine activity scheduler.'''
 
-    # The scheduler runs in a dedicated stack.  It doesn't need much stack.
-    SCHEDULER_STACK_SIZE = 65536
+    # The scheduler runs in a dedicated stack.  It doesn't need much stack, but
+    # from Python 3.14 the interpreter defers freeing objects unless at least
+    # 64K of stack is spare above a 32K reserve, so allow plenty of room.
+    SCHEDULER_STACK_SIZE = 1024 * 1024
 
     @classmethod
     def create(cls):

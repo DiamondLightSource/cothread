@@ -92,6 +92,13 @@ void *switch_cocore(struct cocore *target, void *parameter);
 void stack_use(struct cocore *target,
      ssize_t *current_use, ssize_t *max_use, size_t *stack_size);
 
+/* Returns the lowest address and size of the usable region of the stack the
+ * coroutine runs on, excluding guard pages.  For coroutines on the thread's
+ * base stack this is the thread's own stack, and false is returned if its
+ * bounds are not known. */
+bool get_stack_bounds(
+    struct cocore *coroutine, void **stack_start, size_t *stack_size);
+
 /* Macro derived from the kernel to tell the compiler that x is quite
  * unlikely to be true. */
 #define unlikely(x)   __builtin_expect((x), 0)

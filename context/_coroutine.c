@@ -82,6 +82,20 @@ static void *coroutine_wrapper(void *action_, void *arg_)
     /* New coroutine gets a brand new Python interpreter stack frame. */
 #if PY_VERSION_HEX >= 0x30B0000
     PyThreadState *new_threadstate = PyThreadState_New(thread_state->interp);
+    #if PY_VERSION_HEX >= 0x030E01F0
+    /* From 3.14 the interpreter checks the C stack pointer against the
+     * thread's stack bounds.  Coroutines on their own stack must say where it
+     * is, otherwise every container deallocated on it is deferred and leaked.
+     * Setting the bounds before the thread state is first attached also saves
+     * the interpreter looking them up itself, which is slow. */
+    void *stack_start;
+    size_t stack_size;
+    if (get_stack_bounds(get_current_cocore(), &stack_start, &stack_size)  &&
+        PyUnstable_ThreadState_SetStackProtection(
+            new_threadstate, stack_start, stack_size) < 0)
+        /* Stack too small to protect: carry on without. */
+        PyErr_Clear();
+    #endif
     thread_state = PyThreadState_Swap(new_threadstate);
 #else
     thread_state->frame = NULL;
@@ -162,6 +176,17 @@ static PyObject *coroutine_switch(PyObject *Self, PyObject *args)
     {
         PyThreadState *thread_state = PyThreadState_GET();
 
+#if PY_VERSION_HEX >= 0x030E0000
+        /* The frame chain of a suspended coroutine includes entry frames that
+         * live on its C stack, which may be swapped out and overwritten by
+         * another coroutine sharing the stack.  Hide the chain while we're
+         * switched out so nothing walks it (e.g. the 3.14 incremental GC
+         * visits every thread state's frames, and crashes on stale ones). */
+        struct _PyInterpreterFrame *current_frame =
+            thread_state->current_frame;
+        thread_state->current_frame = NULL;
+#endif
+
 #if PY_VERSION_HEX < 0x30B0000
         /* Need to switch the Python interpreter's record of recursion depth and
          * top frame around as we switch frames, otherwise the interpreter gets
@@ -192,6 +217,9 @@ static PyObject *coroutine_switch(PyObject *Self, PyObject *args)
 
 #if PY_VERSION_HEX >= 0x30B0000
         PyThreadState_Swap(thread_state);
+    #if PY_VERSION_HEX >= 0x030E0000
+        thread_state->current_frame = current_frame;
+    #endif
 #else
         /* Restore previously saved state.  I wonder if PyThreadState_GET()
          * really needs to be called again here... */

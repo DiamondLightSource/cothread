@@ -29,9 +29,12 @@ class ExceptionTest(unittest.TestCase):
     def test_exception_referrers(self):
         fg = T()
         bg = T()
+        # Compare against a baseline: from 3.14 getrefcount() no longer counts
+        # its own argument, so the absolute value differs between versions.
+        refcount = sys.getrefcount(fg)
         cothread.Spawn(bg.t1)
         fg.t1()
-        self.assertEqual(sys.getrefcount(fg), 2)
+        self.assertEqual(sys.getrefcount(fg), refcount)
 
     # This test checks for the correct transfer of exceptions between cothreads.
     def test_exception_type_gets_passed_through(self):
@@ -164,7 +167,9 @@ def test_cothread_with_multiprocessing():
     def target():
         cothread.Sleep(TIMEOUT)
 
-    proc = mp.Process(target=target)
+    # Explicitly fork: from 3.14 the default start method is forkserver, which
+    # can't pickle the local target and doesn't test the forked thread state.
+    proc = mp.get_context("fork").Process(target=target)
     before = time.time()
     proc.start()
     proc.join()
